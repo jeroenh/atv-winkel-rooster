@@ -10,11 +10,42 @@ import random
 import sys
 
 
+MONTHS_NL = {
+    "januari": 1,
+    "februari": 2,
+    "maart": 3,
+    "april": 4,
+    "mei": 5,
+    "juni": 6,
+    "juli": 7,
+    "augustus": 8,
+    "september": 9,
+    "oktober": 10,
+    "november": 11,
+    "december": 12,
+}
+
+
 def parse_date(value):
     try:
         return date.fromisoformat(value)
     except (TypeError, ValueError):
         raise ValueError(f"Invalid date {value!r}; use YYYY-MM-DD") from None
+
+
+def parse_unavailable_date(value, year):
+    try:
+        return parse_date(value)
+    except ValueError:
+        parts = value.split() if isinstance(value, str) else []
+        if len(parts) == 2 and parts[1].casefold() in MONTHS_NL:
+            try:
+                return date(year, MONTHS_NL[parts[1].casefold()], int(parts[0]))
+            except ValueError:
+                pass
+        raise ValueError(
+            f"Invalid unavailability date {value!r}; use YYYY-MM-DD or 'day Dutch-month'"
+        ) from None
 
 
 def names(value, description, allow_empty=False):
@@ -51,7 +82,7 @@ def generate(config, previous=None, freeze_through=None):
         ranges = []
         for period in periods:
             if isinstance(period, str):
-                first = last = parse_date(period)
+                first = last = parse_unavailable_date(period, start.year)
             else:
                 first, last = parse_date(period["start"]), parse_date(period["end"])
             if last < first:

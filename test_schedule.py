@@ -52,6 +52,29 @@ class ScheduleTests(unittest.TestCase):
         self.assertEqual(len(entries["2027-01-02"]), 2)
         self.assertEqual(entries["2027-01-16"], [])
 
+    def test_dutch_unavailability_dates(self):
+        config = deepcopy(self.config)
+        config.update(
+            end="2027-04-30",
+            volunteers=["A", "B"],
+            saturday_default=1,
+            saturday_rules=[],
+            unavailable={
+                "A": ["13 februari", "6 maart", "20 maart", "24 april"],
+            },
+            incompatible=[],
+        )
+        entries = {entry["date"]: entry["volunteers"] for entry in generate(config)["schedule"]}
+        for day in ("2027-02-13", "2027-03-06", "2027-03-20", "2027-04-24"):
+            self.assertNotIn("A", entries[day])
+        self.assertIn("A", entries["2027-02-20"])
+
+    def test_invalid_dutch_unavailability_date(self):
+        config = deepcopy(self.config)
+        config["unavailable"] = {"A": ["13 not-a-month"]}
+        with self.assertRaisesRegex(ValueError, "Invalid unavailability date"):
+            generate(config)
+
     def test_fairness_for_unconstrained_pool(self):
         config = deepcopy(self.config)
         config.update(end="2027-12-31", saturday_rules=[], unavailable={}, incompatible=[])

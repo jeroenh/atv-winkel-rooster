@@ -24,8 +24,9 @@ Copy and edit `example.json` to configure the schedule:
   8–14, and so on; thus `{"weeks": [1], "needed": 1}` applies to the first
   Saturday of every month. Omitted filters match all dates. A single-date
   override uses the same date for `start` and `end`.
-- `unavailable`: maps pool names to lists of individual ISO dates or inclusive
-  `{"start": "...", "end": "..."}` ranges.
+- `unavailable`: maps pool names to lists of individual ISO dates (`YYYY-MM-DD`)
+  or Dutch day/month dates such as `"13 februari"` (using the year from `start`),
+  or inclusive `{"start": "...", "end": "..."}` ISO date ranges.
 - `incompatible`: pairs of pool names that cannot work together on a Saturday.
 
 The generator assigns only available volunteers and never assigns an
