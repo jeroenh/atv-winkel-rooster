@@ -1,2 +1,50 @@
 # atv-winkel-rooster
-winkel rooster generator
+
+Generate a garden store schedule with Python 3 (standard library only):
+
+```sh
+python3 schedule.py example.json --output schedule.json
+```
+
+The output JSON contains a chronological `schedule` (including closed Saturdays
+with an empty volunteer list) and `saturday_counts`. Counts are also printed to
+the terminal. Wednesdays always use the fixed `wednesday` list; they do not
+count towards Saturday fairness.
+
+Copy and edit `example.json` to configure the schedule:
+
+- `start` and `end`: inclusive ISO dates (`YYYY-MM-DD`).
+- `seed`: an integer or string. The same inputs produce the same schedule.
+- `volunteers`: distinct names in the Saturday pool. `wednesday` is a fixed
+  list of names, which need not be in the Saturday pool.
+- `saturday_default`: number of volunteers needed, 0, 1 or 2.
+- `saturday_rules`: overrides applied in order; the last matching rule wins.
+  Each rule has `needed` (0, 1 or 2) and optional inclusive `start` and `end`,
+  `months` (1–12), and `weeks` (1–5). Week 1 is days 1–7, week 2 is days
+  8–14, and so on; thus `{"weeks": [1], "needed": 1}` applies to the first
+  Saturday of every month. Omitted filters match all dates. A single-date
+  override uses the same date for `start` and `end`.
+- `unavailable`: maps pool names to lists of individual ISO dates or inclusive
+  `{"start": "...", "end": "..."}` ranges.
+- `incompatible`: pairs of pool names that cannot work together on a Saturday.
+
+The generator assigns only available volunteers and never assigns an
+incompatible pair. It favors people with fewer Saturday assignments and then
+improves the distribution where a valid single-date change reduces imbalance.
+This is a heuristic, not a guarantee of a globally optimal distribution. If a
+Saturday cannot be staffed, it reports the date and exits without writing a
+schedule.
+
+To update a schedule, save the original output and provide it with an inclusive
+cutoff:
+
+```sh
+python3 schedule.py example.json --previous schedule.json \
+  --freeze-through 2027-06-30 --output updated-schedule.json
+```
+
+Every Wednesday and Saturday in the configured range through the cutoff must
+be present in the previous schedule. Those assignments are kept exactly, even
+if new rules or availability conflict with them, and frozen Saturday assignments
+count towards balancing. Past volunteers who have left the pool are retained in
+the report. Future dates use the updated configuration.

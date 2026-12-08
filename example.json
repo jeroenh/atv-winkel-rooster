@@ -1,0 +1,17 @@
+{
+  "start": "2027-01-01",
+  "end": "2027-12-31",
+  "seed": 42,
+  "volunteers": ["Alex", "Bo", "Charlie", "Dani"],
+  "wednesday": ["Wednesday volunteer"],
+  "saturday_default": 2,
+  "saturday_rules": [
+    {"weeks": [1], "needed": 1},
+    {"start": "2027-07-01", "end": "2027-08-31", "needed": 1},
+    {"start": "2027-12-25", "end": "2027-12-25", "needed": 0}
+  ],
+  "unavailable": {
+    "Alex": ["2027-01-02", {"start": "2027-06-01", "end": "2027-06-30"}]
+  },
+  "incompatible": [["Bo", "Charlie"]]
+}
