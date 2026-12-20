@@ -6,11 +6,8 @@ from collections import Counter
 from datetime import date, timedelta
 from itertools import combinations
 import json
-from pathlib import Path
 import random
 import sys
-
-from exports import write_ics, write_pdf
 
 
 MONTHS_NL = {
@@ -193,8 +190,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("config", help="JSON configuration file")
     parser.add_argument("-o", "--output", required=True, help="output schedule JSON file")
-    parser.add_argument("--pdf-output", help="PDF output path (default: JSON path with .pdf extension)")
-    parser.add_argument("--ics-dir", help="directory for volunteer calendars (default: <JSON name>-ics)")
     parser.add_argument("--previous", help="previously generated schedule JSON file")
     parser.add_argument("--freeze-through", help="keep previous assignments through this date (inclusive)")
     args = parser.parse_args()
@@ -209,11 +204,6 @@ def main():
         with open(args.output, "w", encoding="utf-8") as file:
             json.dump(result, file, indent=2, ensure_ascii=False)
             file.write("\n")
-        output_path = Path(args.output)
-        pdf_path = args.pdf_output or str(output_path.with_suffix(".pdf"))
-        ics_dir = args.ics_dir or str(output_path.with_suffix("")) + "-ics"
-        write_pdf(result, pdf_path)
-        write_ics(result, ics_dir)
     except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as error:
         parser.exit(1, f"error: {error}\n")
     print("Saturday assignments:")
