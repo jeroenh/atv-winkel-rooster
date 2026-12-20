@@ -10,8 +10,9 @@ This writes `schedule.json`, a color-coded `schedule.pdf`, and one all-day
 iCalendar file per volunteer in `schedule-ics/`. The PDF has columns `Datum`,
 `Persoon 1` and `Persoon 2`, with a distinct background color for each person.
 Dates with more than two people continue on additional rows. Each PDF page
-places up to 24 schedule rows in each of two narrow side-by-side table panels,
-reducing the page count. The JSON contains a chronological `schedule`
+places up to 24 schedule rows in each of three side-by-side table panels.
+Volunteer backgrounds use distinct colors from a colorblind-friendly palette.
+The JSON contains a chronological `schedule`
 (including closed days with an empty volunteer list) and `saturday_counts`.
 Counts are also printed to the terminal. Wednesdays use the fixed `wednesday`
 list unless a matching `wednesday_rules` entry closes the shop; they do not

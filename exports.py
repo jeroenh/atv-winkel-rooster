@@ -1,6 +1,5 @@
 """Write a color-coded PDF and individual iCalendar files for a schedule."""
 
-import colorsys
 from datetime import date, datetime, timezone
 import hashlib
 from pathlib import Path
@@ -11,7 +10,17 @@ PAGE_WIDTH = 842
 PAGE_HEIGHT = 595
 ROW_HEIGHT = 20
 ROWS_PER_PANEL = 24
-PANELS_PER_PAGE = 2
+PANELS_PER_PAGE = 3
+_COLORBLIND_PALETTE = (
+    (230, 159, 0),   # orange
+    (86, 180, 233),  # sky blue
+    (0, 158, 115),   # bluish green
+    (240, 228, 66),  # yellow
+    (0, 114, 178),   # blue
+    (213, 94, 0),    # vermillion
+    (204, 121, 167), # reddish purple
+    (0, 0, 0),       # black
+)
 
 
 def _volunteers(result):
@@ -23,8 +32,8 @@ def _volunteers(result):
 
 
 def _color(index):
-    red, green, blue = colorsys.hsv_to_rgb((index * 0.618033988749895) % 1, 0.36, 0.96)
-    return tuple(round(channel * 0.72 + 0.28, 3) for channel in (red, green, blue))
+    color = _COLORBLIND_PALETTE[index % len(_COLORBLIND_PALETTE)]
+    return tuple(round(channel / 255 * 0.45 + 0.55, 3) for channel in color)
 
 
 def _pdf_string(value):
