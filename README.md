@@ -9,11 +9,13 @@ python3 schedule.py example.json --output schedule.json
 This writes `schedule.json`, a color-coded `schedule.pdf`, and one all-day
 iCalendar file per volunteer in `schedule-ics/`. The PDF has columns `Datum`,
 `Persoon 1` and `Persoon 2`, with a distinct background color for each person.
-Dates with more than two people continue on additional rows. The JSON
-contains a chronological `schedule` (including closed Saturdays with an empty
-volunteer list) and `saturday_counts`. Counts are also printed to the terminal.
-Wednesdays always use the fixed `wednesday` list; they do not count towards
-Saturday fairness.
+Dates with more than two people continue on additional rows. Each PDF page
+places up to 24 schedule rows in each of two narrow side-by-side table panels,
+reducing the page count. The JSON contains a chronological `schedule`
+(including closed days with an empty volunteer list) and `saturday_counts`.
+Counts are also printed to the terminal. Wednesdays use the fixed `wednesday`
+list unless a matching `wednesday_rules` entry closes the shop; they do not
+count towards Saturday fairness.
 
 Use `--pdf-output` and `--ics-dir` to choose different export paths. Calendar
 events are all-day because the configuration does not specify shift times.
@@ -24,6 +26,12 @@ Copy and edit `example.json` to configure the schedule:
 - `seed`: an integer or string. The same inputs produce the same schedule.
 - `volunteers`: distinct names in the Saturday pool. `wednesday` is a fixed
   list of names, which need not be in the Saturday pool.
+- `wednesday_rules`: optional closure overrides applied in order; the last
+  matching rule wins. Each rule has optional inclusive `start` and `end`,
+  `months` (1–12), and `weeks` (1–5) filters, plus optional `closed` (default
+  `true`). For example, `{"start": "2027-12-22", "closed": true}` closes that
+  Wednesday; a later matching `{"closed": false}` rule restores the regular
+  `wednesday` list.
 - `saturday_default`: number of volunteers needed, 0, 1 or 2.
 - `saturday_rules`: overrides applied in order; the last matching rule wins.
   Each rule has `needed` (0, 1 or 2) and optional inclusive `start` and `end`,

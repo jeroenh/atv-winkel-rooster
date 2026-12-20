@@ -78,6 +78,28 @@ def generate(config, previous=None, freeze_through=None):
     default = staffing(config["saturday_default"])
     rng = random.Random(seed)
 
+    wednesday_rules = []
+    for rule in config.get("wednesday_rules", []):
+        unknown = set(rule) - {"start", "end", "months", "weeks", "closed"}
+        if unknown:
+            raise ValueError(f"Unknown Wednesday rule fields: {', '.join(sorted(unknown))}")
+        first = parse_date(rule["start"]) if "start" in rule else date.min
+        last = parse_date(rule["end"]) if "end" in rule else date.max
+        if first > last:
+            raise ValueError("Invalid Wednesday rule range")
+        months, weeks = rule.get("months", list(range(1, 13))), rule.get("weeks", list(range(1, 6)))
+        for values, maximum, label in ((months, 12, "months"), (weeks, 5, "weeks")):
+            if not isinstance(values, list) or any(
+                type(value) is not int or not 1 <= value <= maximum for value in values
+            ):
+                raise ValueError(
+                    f"Wednesday rule {label} must be a list of numbers from 1 to {maximum}"
+                )
+        closed = rule.get("closed", True)
+        if type(closed) is not bool:
+            raise ValueError("Wednesday rule closed must be true or false")
+        wednesday_rules.append((first, last, months, weeks, closed))
+
     unavailable = {}
     for name, periods in config.get("unavailable", {}).items():
         if name not in pool:
@@ -141,7 +163,15 @@ def generate(config, previous=None, freeze_through=None):
                     counts.update(assigned)
                 schedule.append({"date": day.isoformat(), "volunteers": assigned})
             elif day.weekday() == 2:
-                schedule.append({"date": day.isoformat(), "volunteers": list(wednesday)})
+                closed = False
+                for first, last, months, weeks, rule_closed in wednesday_rules:
+                    week = (day.day - 1) // 7 + 1
+                    if first <= day <= last and day.month in months and week in weeks:
+                        closed = rule_closed
+                schedule.append({
+                    "date": day.isoformat(),
+                    "volunteers": [] if closed else list(wednesday),
+                })
             else:
                 needed = default
                 for first, last, months, weeks, number in rules:

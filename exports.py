@@ -10,7 +10,8 @@ import re
 PAGE_WIDTH = 842
 PAGE_HEIGHT = 595
 ROW_HEIGHT = 20
-ROWS_PER_PAGE = 24
+ROWS_PER_PANEL = 24
+PANELS_PER_PAGE = 2
 
 
 def _volunteers(result):
@@ -50,10 +51,10 @@ def _text(x, y, value, *, size=8, font="F1", width=None):
 
 def _pdf_page(rows, colors, page_number, page_count, start, end):
     margin = 28
-    date_width = 156
-    volunteer_width = (PAGE_WIDTH - margin * 2 - date_width) / 2
-    widths = (date_width, volunteer_width, volunteer_width)
-    x_positions = (margin, margin + date_width, margin + date_width + volunteer_width)
+    panel_gap = 20
+    panel_width = (PAGE_WIDTH - margin * 2 - panel_gap) / PANELS_PER_PAGE
+    date_width = 100
+    volunteer_width = (panel_width - date_width) / 2
 
     content = ["0.85 G 0.6 w\n"]
     content.append(_text(margin, PAGE_HEIGHT - 30, "Volunteer schedule", size=15, font="F2"))
@@ -63,27 +64,34 @@ def _pdf_page(rows, colors, page_number, page_count, start, end):
 
     header_top = PAGE_HEIGHT - 48
     headers = ("Datum", "Persoon 1", "Persoon 2")
-    for index, (label, width) in enumerate(zip(headers, widths)):
-        x = x_positions[index]
-        content.append(f"{x:.2f} {header_top - ROW_HEIGHT:.2f} {width:.2f} {ROW_HEIGHT} re S\n")
-        content.append(_text(x + 2, header_top - 13, label, size=8, font="F2", width=width - 4))
+    for panel in range(PANELS_PER_PAGE):
+        x_start = margin + panel * (panel_width + panel_gap)
+        x_positions = (x_start, x_start + date_width, x_start + date_width + volunteer_width)
+        widths = (date_width, volunteer_width, volunteer_width)
+        panel_rows = rows[panel * ROWS_PER_PANEL:(panel + 1) * ROWS_PER_PANEL]
+        if not panel_rows:
+            continue
+        for index, (label, width) in enumerate(zip(headers, widths)):
+            x = x_positions[index]
+            content.append(f"{x:.2f} {header_top - ROW_HEIGHT:.2f} {width:.2f} {ROW_HEIGHT} re S\n")
+            content.append(_text(x + 2, header_top - 13, label, size=8, font="F2", width=width - 4))
 
-    for row, (day, assigned) in enumerate(rows):
-        top = header_top - ROW_HEIGHT * (row + 1)
-        cells = (day, *assigned, *([""] * (2 - len(assigned))))
-        for column, (value, width) in enumerate(zip(cells, widths)):
-            x = x_positions[column]
-            y = top - ROW_HEIGHT
-            if column and value:
-                red, green, blue = colors[value]
-                content.append(
-                    f"{red:.3f} {green:.3f} {blue:.3f} rg "
-                    f"{x + 0.5:.2f} {y + 0.5:.2f} {width - 1:.2f} {ROW_HEIGHT - 1} re f\n"
-                )
-            content.append(f"0.85 G {x:.2f} {y:.2f} {width:.2f} {ROW_HEIGHT} re S\n")
-            if value:
-                content.append("0 g\n")
-                content.append(_text(x + 2, y + 7, value, size=8, width=width - 4))
+        for row, (day, assigned) in enumerate(panel_rows):
+            top = header_top - ROW_HEIGHT * (row + 1)
+            cells = (day, *assigned, *([""] * (2 - len(assigned))))
+            for column, (value, width) in enumerate(zip(cells, widths)):
+                x = x_positions[column]
+                y = top - ROW_HEIGHT
+                if column and value:
+                    red, green, blue = colors[value]
+                    content.append(
+                        f"{red:.3f} {green:.3f} {blue:.3f} rg "
+                        f"{x + 0.5:.2f} {y + 0.5:.2f} {width - 1:.2f} {ROW_HEIGHT - 1} re f\n"
+                    )
+                content.append(f"0.85 G {x:.2f} {y:.2f} {width:.2f} {ROW_HEIGHT} re S\n")
+                if value:
+                    content.append("0 g\n")
+                    content.append(_text(x + 2, y + 7, value, size=8, width=width - 4))
 
     stream = "".join(content).encode("ascii")
     return (
@@ -104,8 +112,9 @@ def write_pdf(result, output_path):
                     for index in range(0, len(assigned), 2))
         if not assigned:
             rows.append((entry["date"], []))
-    chunks = [rows[index:index + ROWS_PER_PAGE]
-              for index in range(0, len(rows), ROWS_PER_PAGE)] or [[]]
+    rows_per_page = ROWS_PER_PANEL * PANELS_PER_PAGE
+    chunks = [rows[index:index + rows_per_page]
+              for index in range(0, len(rows), rows_per_page)] or [[]]
     dates = [entry["date"] for entry in schedule]
     start, end = (dates[0], dates[-1]) if dates else ("", "")
 

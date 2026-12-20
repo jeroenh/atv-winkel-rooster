@@ -56,6 +56,23 @@ class ScheduleTests(unittest.TestCase):
         self.assertEqual(len(entries["2027-01-02"]), 2)
         self.assertEqual(entries["2027-01-16"], [])
 
+    def test_wednesday_closure_rules(self):
+        config = deepcopy(self.config)
+        config["wednesday_rules"] = [
+            {"weeks": [1], "closed": True},
+            {"start": "2027-01-13", "closed": False},
+        ]
+        entries = {entry["date"]: entry["volunteers"] for entry in generate(config)["schedule"]}
+        self.assertEqual(entries["2027-01-06"], [])
+        self.assertEqual(entries["2027-01-13"], ["W"])
+        self.assertEqual(entries["2027-01-20"], ["W"])
+
+    def test_invalid_wednesday_closure_rule(self):
+        config = deepcopy(self.config)
+        config["wednesday_rules"] = [{"closed": "yes"}]
+        with self.assertRaisesRegex(ValueError, "closed must be true or false"):
+            generate(config)
+
     def test_dutch_unavailability_dates(self):
         config = deepcopy(self.config)
         config.update(
@@ -163,6 +180,7 @@ class ScheduleTests(unittest.TestCase):
         for label in ("Datum", "Persoon 1", "Persoon 2"):
             self.assertIn(f"<{label.encode().hex().upper()}>".encode(), pdf)
         self.assertEqual(pdf.count(b" re S\n"), 3 * (1 + 5))
+        self.assertIn(b"28.00 527.00 100.00 20 re S", pdf)
 
         cells = re.findall(
             rb"(\d\.\d{3} \d\.\d{3} \d\.\d{3}) rg "
@@ -182,6 +200,24 @@ class ScheduleTests(unittest.TestCase):
             colors[name] = color
         self.assertEqual(len(set(colors.values())), 3)
         self.assertEqual(pdf.count(b"<323032372D30312D3133>"), 2)
+
+    def test_pdf_places_two_table_panels_per_page(self):
+        result = {
+            "schedule": [
+                {"date": date.fromordinal(date(2027, 1, 1).toordinal() + day - 1).isoformat(),
+                 "volunteers": []}
+                for day in range(1, 50)
+            ],
+            "saturday_counts": {},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "schedule.pdf"
+            write_pdf(result, path)
+            pdf = path.read_bytes()
+
+        self.assertIn(b"/Count 2", pdf)
+        self.assertIn(b"28.00 527.00 100.00 20 re S", pdf)
+        self.assertIn(b"431.00 527.00 100.00 20 re S", pdf)
 
 
 if __name__ == "__main__":

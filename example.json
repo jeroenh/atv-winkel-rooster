@@ -4,6 +4,9 @@
   "seed": 42,
   "volunteers": ["Alex", "Bo", "Charlie", "Dani"],
   "wednesday": ["Wednesday volunteer"],
+  "wednesday_rules": [
+    {"start": "2027-12-22", "closed": true}
+  ],
   "saturday_default": 2,
   "saturday_rules": [
     {"weeks": [1], "needed": 1},
