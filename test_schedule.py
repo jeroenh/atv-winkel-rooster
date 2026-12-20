@@ -1,7 +1,11 @@
 from copy import deepcopy
 from datetime import date
+from pathlib import Path
+import re
+import tempfile
 import unittest
 
+from exports import write_ics, write_pdf
 from schedule import generate
 
 
@@ -108,6 +112,38 @@ class ScheduleTests(unittest.TestCase):
         config["incompatible"] = []
         with self.assertRaisesRegex(ValueError, "No valid staffing"):
             generate(config)
+
+    def test_pdf_and_per_volunteer_calendars(self):
+        result = {
+            "schedule": [
+                {"date": "2027-01-06", "volunteers": ["W"]},
+                {"date": "2027-01-09", "volunteers": ["A", "B"]},
+                {"date": "2027-01-13", "volunteers": ["W"]},
+            ],
+            "saturday_counts": {"A": 1, "B": 1, "Unused": 0},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            pdf_path = Path(directory) / "schedule.pdf"
+            ics_dir = Path(directory) / "calendars"
+            write_pdf(result, pdf_path)
+            calendar_paths = write_ics(result, ics_dir)
+
+            pdf = pdf_path.read_bytes()
+            self.assertTrue(pdf.startswith(b"%PDF-1.4"))
+            self.assertIn(b"/Count 1", pdf)
+            cell_colors = re.findall(rb"(\d\.\d{3} \d\.\d{3} \d\.\d{3}) rg", pdf)
+            self.assertEqual(len(cell_colors), 4)
+            self.assertEqual(len(set(cell_colors)), 3)
+            self.assertEqual(len(calendar_paths), 4)
+            calendars = {
+                path.stem: path.read_text(encoding="utf-8")
+                for path in calendar_paths
+            }
+            self.assertEqual(calendars["A"].count("BEGIN:VEVENT"), 1)
+            self.assertIn("DTSTART;VALUE=DATE:20270109", calendars["A"])
+            self.assertEqual(calendars["W"].count("BEGIN:VEVENT"), 2)
+            self.assertEqual(calendars["Unused"].count("BEGIN:VEVENT"), 0)
+            self.assertIn("DTEND;VALUE=DATE:20270110", calendars["A"])
 
 
 if __name__ == "__main__":
