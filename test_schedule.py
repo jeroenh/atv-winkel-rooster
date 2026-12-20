@@ -145,6 +145,44 @@ class ScheduleTests(unittest.TestCase):
             self.assertEqual(calendars["Unused"].count("BEGIN:VEVENT"), 0)
             self.assertIn("DTEND;VALUE=DATE:20270110", calendars["A"])
 
+    def test_pdf_has_three_columns_and_colored_names(self):
+        result = {
+            "schedule": [
+                {"date": "2027-01-02", "volunteers": []},
+                {"date": "2027-01-06", "volunteers": ["Alice"]},
+                {"date": "2027-01-09", "volunteers": ["Bob", "Alice"]},
+                {"date": "2027-01-13", "volunteers": ["Alice", "Bob", "Charlie"]},
+            ],
+            "saturday_counts": {"Alice": 2, "Bob": 2, "Charlie": 0},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "schedule.pdf"
+            write_pdf(result, path)
+            pdf = path.read_bytes()
+
+        for label in ("Datum", "Persoon 1", "Persoon 2"):
+            self.assertIn(f"<{label.encode().hex().upper()}>".encode(), pdf)
+        self.assertEqual(pdf.count(b" re S\n"), 3 * (1 + 5))
+
+        cells = re.findall(
+            rb"(\d\.\d{3} \d\.\d{3} \d\.\d{3}) rg "
+            rb"[\d.]+ [\d.]+ [\d.]+ \d+ re f\n"
+            rb"0\.85 G [\d.]+ [\d.]+ [\d.]+ \d+ re S\n"
+            rb"0 g\nBT .*?<([0-9A-F]+)> Tj ET",
+            pdf,
+        )
+        self.assertEqual(
+            [bytes.fromhex(name.decode()).decode() for _, name in cells],
+            ["Alice", "Bob", "Alice", "Alice", "Bob", "Charlie"],
+        )
+        colors = {}
+        for color, name in cells:
+            if name in colors:
+                self.assertEqual(colors[name], color)
+            colors[name] = color
+        self.assertEqual(len(set(colors.values())), 3)
+        self.assertEqual(pdf.count(b"<323032372D30312D3133>"), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

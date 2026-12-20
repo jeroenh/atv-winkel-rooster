@@ -48,18 +48,12 @@ def _text(x, y, value, *, size=8, font="F1", width=None):
     )
 
 
-def _pdf_page(entries, volunteers, colors, page_number, page_count, start, end):
+def _pdf_page(rows, colors, page_number, page_count, start, end):
     margin = 28
-    date_width, weekday_width = 76, 80
-    volunteer_width = (PAGE_WIDTH - margin * 2 - date_width - weekday_width) / max(
-        1, len(volunteers)
-    )
-    volunteer_start = margin + date_width + weekday_width
-    x_positions = [margin, margin + date_width]
-    x_positions.extend(
-        volunteer_start + index * volunteer_width
-        for index in range(len(volunteers))
-    )
+    date_width = 156
+    volunteer_width = (PAGE_WIDTH - margin * 2 - date_width) / 2
+    widths = (date_width, volunteer_width, volunteer_width)
+    x_positions = (margin, margin + date_width, margin + date_width + volunteer_width)
 
     content = ["0.85 G 0.6 w\n"]
     content.append(_text(margin, PAGE_HEIGHT - 30, "Volunteer schedule", size=15, font="F2"))
@@ -68,30 +62,27 @@ def _pdf_page(entries, volunteers, colors, page_number, page_count, start, end):
                          f"Page {page_number} of {page_count}", size=8, width=60))
 
     header_top = PAGE_HEIGHT - 48
-    headers = [("Date", date_width), ("Day", weekday_width)]
-    headers.extend((name, volunteer_width) for name in volunteers)
-    for index, (label, width) in enumerate(headers):
+    headers = ("Datum", "Persoon 1", "Persoon 2")
+    for index, (label, width) in enumerate(zip(headers, widths)):
         x = x_positions[index]
         content.append(f"{x:.2f} {header_top - ROW_HEIGHT:.2f} {width:.2f} {ROW_HEIGHT} re S\n")
         content.append(_text(x + 2, header_top - 13, label, size=8, font="F2", width=width - 4))
 
-    for row, entry in enumerate(entries):
+    for row, (day, assigned) in enumerate(rows):
         top = header_top - ROW_HEIGHT * (row + 1)
-        day = date.fromisoformat(entry["date"])
-        assigned = set(entry["volunteers"])
-        cells = [(entry["date"], date_width), (day.strftime("%A"), weekday_width)]
-        cells.extend(("", volunteer_width) for _ in volunteers)
-        for column, (value, width) in enumerate(cells):
+        cells = (day, *assigned, *([""] * (2 - len(assigned))))
+        for column, (value, width) in enumerate(zip(cells, widths)):
             x = x_positions[column]
             y = top - ROW_HEIGHT
-            if column >= 2 and volunteers[column - 2] in assigned:
-                red, green, blue = colors[column - 2]
+            if column and value:
+                red, green, blue = colors[value]
                 content.append(
                     f"{red:.3f} {green:.3f} {blue:.3f} rg "
                     f"{x + 0.5:.2f} {y + 0.5:.2f} {width - 1:.2f} {ROW_HEIGHT - 1} re f\n"
                 )
             content.append(f"0.85 G {x:.2f} {y:.2f} {width:.2f} {ROW_HEIGHT} re S\n")
             if value:
+                content.append("0 g\n")
                 content.append(_text(x + 2, y + 7, value, size=8, width=width - 4))
 
     stream = "".join(content).encode("ascii")
@@ -102,12 +93,19 @@ def _pdf_page(entries, volunteers, colors, page_number, page_count, start, end):
 
 
 def write_pdf(result, output_path):
-    """Write a landscape table with one uniquely colored column per volunteer."""
+    """Write a three-column table with a distinct color for each volunteer."""
     schedule = result["schedule"]
     volunteers = _volunteers(result)
-    colors = [_color(index) for index in range(len(volunteers))]
-    chunks = [schedule[index:index + ROWS_PER_PAGE]
-              for index in range(0, len(schedule), ROWS_PER_PAGE)] or [[]]
+    colors = {name: _color(index) for index, name in enumerate(volunteers)}
+    rows = []
+    for entry in schedule:
+        assigned = entry["volunteers"]
+        rows.extend((entry["date"], assigned[index:index + 2])
+                    for index in range(0, len(assigned), 2))
+        if not assigned:
+            rows.append((entry["date"], []))
+    chunks = [rows[index:index + ROWS_PER_PAGE]
+              for index in range(0, len(rows), ROWS_PER_PAGE)] or [[]]
     dates = [entry["date"] for entry in schedule]
     start, end = (dates[0], dates[-1]) if dates else ("", "")
 
@@ -118,9 +116,9 @@ def write_pdf(result, output_path):
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
     ]
     page_numbers = []
-    for page_number, entries in enumerate(chunks, 1):
+    for page_number, page_rows in enumerate(chunks, 1):
         page_prefix, stream = _pdf_page(
-            entries, volunteers, colors, page_number, len(chunks), start, end
+            page_rows, colors, page_number, len(chunks), start, end
         )
         page_number_in_pdf = len(objects) + 1
         content_number = page_number_in_pdf + 1
