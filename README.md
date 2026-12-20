@@ -6,16 +6,10 @@ Generate a garden store schedule with Python 3 (standard library only):
 python3 schedule.py example.json --output schedule.json
 ```
 
-This writes `schedule.json`, a color-coded `schedule.pdf`, and one all-day
-iCalendar file per volunteer in `schedule-ics/`. In the PDF, each volunteer has
-a distinct colored column, making their assigned dates easy to scan. The JSON
-contains a chronological `schedule` (including closed Saturdays with an empty
-volunteer list) and `saturday_counts`. Counts are also printed to the terminal.
-Wednesdays always use the fixed `wednesday` list; they do not count towards
-Saturday fairness.
-
-Use `--pdf-output` and `--ics-dir` to choose different export paths. Calendar
-events are all-day because the configuration does not specify shift times.
+The output JSON contains a chronological `schedule` (including closed Saturdays
+with an empty volunteer list) and `saturday_counts`. Counts are also printed to
+the terminal. Wednesdays always use the fixed `wednesday` list; they do not
+count towards Saturday fairness.
 
 Copy and edit `example.json` to configure the schedule:
 
