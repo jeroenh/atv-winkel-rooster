@@ -1,5 +1,6 @@
 """Write a color-coded PDF and individual iCalendar files for a schedule."""
 
+import colorsys
 from datetime import date, datetime, timezone
 import hashlib
 from pathlib import Path
@@ -34,6 +35,57 @@ def _volunteers(result):
 def _color(index):
     color = _COLORBLIND_PALETTE[index % len(_COLORBLIND_PALETTE)]
     return tuple(round(channel / 255 * 0.45 + 0.55, 3) for channel in color)
+
+
+def _distinct_colors(volunteers):
+    colors = {}
+    used = set()
+    grid_size = 451
+    grid_colors_checked = 0
+
+    for index, name in enumerate(volunteers):
+        if index < len(_COLORBLIND_PALETTE):
+            color = _color(index)
+        else:
+            color = None
+            extra_index = index - len(_COLORBLIND_PALETTE)
+            for attempt in range(1000):
+                hue = (
+                    0.08
+                    + extra_index * 0.618033988749895
+                    + attempt * 0.013
+                ) % 1
+                saturation = 0.58
+                lightness = 0.72
+                red, green, blue = colorsys.hls_to_rgb(hue, lightness, saturation)
+                candidate = tuple(
+                    round(channel * 0.45 + 0.55, 3)
+                    for channel in (red, green, blue)
+                )
+                if candidate in used:
+                    continue
+                color = candidate
+                break
+            if color is None:
+                for serial in range(grid_colors_checked, grid_size ** 3):
+                    red_index = serial % grid_size
+                    green_index = (serial // grid_size) % grid_size
+                    blue_index = (serial // grid_size // grid_size) % grid_size
+                    candidate = tuple(
+                        round((550 + channel) / 1000, 3)
+                        for channel in (red_index, green_index, blue_index)
+                    )
+                    grid_colors_checked = serial + 1
+                    if candidate not in used:
+                        color = candidate
+                        break
+
+        if color is None:
+            raise ValueError("Cannot create distinct colors for all volunteers")
+        colors[name] = color
+        used.add(color)
+
+    return colors
 
 
 def _pdf_string(value):
@@ -113,7 +165,7 @@ def write_pdf(result, output_path):
     """Write a three-column table with a distinct color for each volunteer."""
     schedule = result["schedule"]
     volunteers = _volunteers(result)
-    colors = {name: _color(index) for index, name in enumerate(volunteers)}
+    colors = _distinct_colors(volunteers)
     rows = []
     for entry in schedule:
         assigned = entry["volunteers"]
