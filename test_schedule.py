@@ -240,6 +240,23 @@ class ScheduleTests(unittest.TestCase):
             )
             self.assertGreater((luminance + 0.05) / 0.05, 4.5)
 
+    def test_pdf_supports_more_than_eight_volunteer_colors(self):
+        volunteers = [f"Volunteer {index}" for index in range(16)]
+        result = {
+            "schedule": [{"date": "2027-01-02", "volunteers": volunteers}],
+            "saturday_counts": {},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "schedule.pdf"
+            write_pdf(result, path)
+            pdf = path.read_bytes()
+
+        colors = [
+            tuple(float(channel) for channel in color.split())
+            for color in re.findall(rb"(\d\.\d{3} \d\.\d{3} \d\.\d{3}) rg", pdf)
+        ]
+        self.assertEqual(len(set(colors)), len(volunteers))
+
     def test_pdf_places_three_table_panels_per_page(self):
         result = {
             "schedule": [

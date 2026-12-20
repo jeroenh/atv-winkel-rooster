@@ -11,7 +11,8 @@ iCalendar file per volunteer in `schedule-ics/`. The PDF has columns `Datum`,
 `Persoon 1` and `Persoon 2`, with a distinct background color for each person.
 Dates with more than two people continue on additional rows. Each PDF page
 places up to 24 schedule rows in each of three side-by-side table panels.
-Volunteer backgrounds use distinct colors from a colorblind-friendly palette.
+Volunteer backgrounds use distinct colors, starting with a colorblind-friendly
+palette and adding further distinct colors for larger volunteer lists.
 The JSON contains a chronological `schedule`
 (including closed days with an empty volunteer list) and `saturday_counts`.
 Counts are also printed to the terminal. Wednesdays use the fixed `wednesday`
