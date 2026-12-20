@@ -1,7 +1,11 @@
 from copy import deepcopy
 from datetime import date
+from pathlib import Path
+import re
+import tempfile
 import unittest
 
+from exports import write_ics, write_pdf
 from schedule import generate
 
 
@@ -108,6 +112,76 @@ class ScheduleTests(unittest.TestCase):
         config["incompatible"] = []
         with self.assertRaisesRegex(ValueError, "No valid staffing"):
             generate(config)
+
+    def test_pdf_and_per_volunteer_calendars(self):
+        result = {
+            "schedule": [
+                {"date": "2027-01-06", "volunteers": ["W"]},
+                {"date": "2027-01-09", "volunteers": ["A", "B"]},
+                {"date": "2027-01-13", "volunteers": ["W"]},
+            ],
+            "saturday_counts": {"A": 1, "B": 1, "Unused": 0},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            pdf_path = Path(directory) / "schedule.pdf"
+            ics_dir = Path(directory) / "calendars"
+            write_pdf(result, pdf_path)
+            calendar_paths = write_ics(result, ics_dir)
+
+            pdf = pdf_path.read_bytes()
+            self.assertTrue(pdf.startswith(b"%PDF-1.4"))
+            self.assertIn(b"/Count 1", pdf)
+            cell_colors = re.findall(rb"(\d\.\d{3} \d\.\d{3} \d\.\d{3}) rg", pdf)
+            self.assertEqual(len(cell_colors), 4)
+            self.assertEqual(len(set(cell_colors)), 3)
+            self.assertEqual(len(calendar_paths), 4)
+            calendars = {
+                path.stem: path.read_text(encoding="utf-8")
+                for path in calendar_paths
+            }
+            self.assertEqual(calendars["A"].count("BEGIN:VEVENT"), 1)
+            self.assertIn("DTSTART;VALUE=DATE:20270109", calendars["A"])
+            self.assertEqual(calendars["W"].count("BEGIN:VEVENT"), 2)
+            self.assertEqual(calendars["Unused"].count("BEGIN:VEVENT"), 0)
+            self.assertIn("DTEND;VALUE=DATE:20270110", calendars["A"])
+
+    def test_pdf_has_three_columns_and_colored_names(self):
+        result = {
+            "schedule": [
+                {"date": "2027-01-02", "volunteers": []},
+                {"date": "2027-01-06", "volunteers": ["Alice"]},
+                {"date": "2027-01-09", "volunteers": ["Bob", "Alice"]},
+                {"date": "2027-01-13", "volunteers": ["Alice", "Bob", "Charlie"]},
+            ],
+            "saturday_counts": {"Alice": 2, "Bob": 2, "Charlie": 0},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "schedule.pdf"
+            write_pdf(result, path)
+            pdf = path.read_bytes()
+
+        for label in ("Datum", "Persoon 1", "Persoon 2"):
+            self.assertIn(f"<{label.encode().hex().upper()}>".encode(), pdf)
+        self.assertEqual(pdf.count(b" re S\n"), 3 * (1 + 5))
+
+        cells = re.findall(
+            rb"(\d\.\d{3} \d\.\d{3} \d\.\d{3}) rg "
+            rb"[\d.]+ [\d.]+ [\d.]+ \d+ re f\n"
+            rb"0\.85 G [\d.]+ [\d.]+ [\d.]+ \d+ re S\n"
+            rb"0 g\nBT .*?<([0-9A-F]+)> Tj ET",
+            pdf,
+        )
+        self.assertEqual(
+            [bytes.fromhex(name.decode()).decode() for _, name in cells],
+            ["Alice", "Bob", "Alice", "Alice", "Bob", "Charlie"],
+        )
+        colors = {}
+        for color, name in cells:
+            if name in colors:
+                self.assertEqual(colors[name], color)
+            colors[name] = color
+        self.assertEqual(len(set(colors.values())), 3)
+        self.assertEqual(pdf.count(b"<323032372D30312D3133>"), 2)
 
 
 if __name__ == "__main__":
