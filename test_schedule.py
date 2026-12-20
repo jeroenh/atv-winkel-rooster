@@ -201,12 +201,51 @@ class ScheduleTests(unittest.TestCase):
         self.assertEqual(len(set(colors.values())), 3)
         self.assertEqual(pdf.count(b"<323032372D30312D3133>"), 2)
 
-    def test_pdf_places_two_table_panels_per_page(self):
+    def test_pdf_uses_distinct_colorblind_friendly_volunteer_colors(self):
+        volunteers = [f"Volunteer {index}" for index in range(8)]
+        result = {
+            "schedule": [{"date": "2027-01-02", "volunteers": volunteers}],
+            "saturday_counts": {},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "schedule.pdf"
+            write_pdf(result, path)
+            pdf = path.read_bytes()
+
+        colors = [
+            tuple(float(channel) for channel in color.split())
+            for color in re.findall(rb"(\d\.\d{3} \d\.\d{3} \d\.\d{3}) rg", pdf)
+        ]
+        self.assertEqual(len(set(colors)), len(volunteers))
+        self.assertGreater(
+            min(
+                sum((left - right) ** 2 for left, right in zip(a, b)) ** 0.5
+                for index, a in enumerate(colors)
+                for b in colors[index + 1:]
+            ),
+            0.1,
+        )
+        def linear(channel):
+            return (
+                channel / 12.92
+                if channel <= 0.04045
+                else ((channel + 0.055) / 1.055) ** 2.4
+            )
+
+        for red, green, blue in colors:
+            luminance = (
+                0.2126 * linear(red)
+                + 0.7152 * linear(green)
+                + 0.0722 * linear(blue)
+            )
+            self.assertGreater((luminance + 0.05) / 0.05, 4.5)
+
+    def test_pdf_places_three_table_panels_per_page(self):
         result = {
             "schedule": [
                 {"date": date.fromordinal(date(2027, 1, 1).toordinal() + day - 1).isoformat(),
                  "volunteers": []}
-                for day in range(1, 50)
+                for day in range(1, 74)
             ],
             "saturday_counts": {},
         }
@@ -217,7 +256,8 @@ class ScheduleTests(unittest.TestCase):
 
         self.assertIn(b"/Count 2", pdf)
         self.assertIn(b"28.00 527.00 100.00 20 re S", pdf)
-        self.assertIn(b"431.00 527.00 100.00 20 re S", pdf)
+        self.assertIn(b"303.33 527.00 100.00 20 re S", pdf)
+        self.assertIn(b"578.67 527.00 100.00 20 re S", pdf)
 
 
 if __name__ == "__main__":
