@@ -5,6 +5,7 @@ from datetime import date, datetime, timezone
 import hashlib
 from pathlib import Path
 import re
+from zoneinfo import ZoneInfo
 
 
 PAGE_WIDTH = 842
@@ -242,6 +243,7 @@ def _fold_ics_line(line):
 
 def _calendar(name, entries):
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    amsterdam = ZoneInfo("Europe/Amsterdam")
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
@@ -252,16 +254,23 @@ def _calendar(name, entries):
     ]
     for entry in entries:
         day = date.fromisoformat(entry["date"])
-        end_day = date.fromordinal(day.toordinal() + 1)
+        start = datetime(day.year, day.month, day.day, 10, tzinfo=amsterdam)
+        end = datetime(day.year, day.month, day.day, 12, 30, tzinfo=amsterdam)
+        start_utc = start.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        end_utc = end.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        partners = [person for person in entry["volunteers"] if person != name]
+        description = f"Ingeroosterd als vrijwilliger: {name}"
+        if partners:
+            description += f"\nSamen met: {', '.join(partners)}"
         uid = hashlib.sha256(f"{name}\0{day.isoformat()}".encode("utf-8")).hexdigest()
         lines.extend([
             "BEGIN:VEVENT",
             f"UID:{uid}@atv-winkel-rooster",
             f"DTSTAMP:{timestamp}",
-            f"DTSTART;VALUE=DATE:{day:%Y%m%d}",
-            f"DTEND;VALUE=DATE:{end_day:%Y%m%d}",
+            f"DTSTART:{start_utc}",
+            f"DTEND:{end_utc}",
             "SUMMARY:Vrijwilligersdienst",
-            f"DESCRIPTION:{_escape_ics('Ingeroosterd als vrijwilliger: ' + name)}",
+            f"DESCRIPTION:{_escape_ics(description)}",
             "END:VEVENT",
         ])
     lines.append("END:VCALENDAR")
@@ -269,7 +278,7 @@ def _calendar(name, entries):
 
 
 def write_ics(result, output_dir):
-    """Write one all-day calendar file for every volunteer with assignments."""
+    """Write one calendar file for every volunteer in the schedule or counts."""
     schedule = result["schedule"]
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
