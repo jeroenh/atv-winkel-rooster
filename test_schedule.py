@@ -157,10 +157,33 @@ class ScheduleTests(unittest.TestCase):
                 for path in calendar_paths
             }
             self.assertEqual(calendars["A"].count("BEGIN:VEVENT"), 1)
-            self.assertIn("DTSTART;VALUE=DATE:20270109", calendars["A"])
+            self.assertIn("DTSTART:20270109T090000Z", calendars["A"])
             self.assertEqual(calendars["W"].count("BEGIN:VEVENT"), 2)
             self.assertEqual(calendars["Unused"].count("BEGIN:VEVENT"), 0)
-            self.assertIn("DTEND;VALUE=DATE:20270110", calendars["A"])
+            self.assertIn("DTEND:20270109T113000Z", calendars["A"])
+            self.assertIn(r"DESCRIPTION:Ingeroosterd als vrijwilliger: A\nSamen met: B", calendars["A"])
+            self.assertIn(r"DESCRIPTION:Ingeroosterd als vrijwilliger: B\nSamen met: A", calendars["B"])
+            self.assertNotIn("Samen met:", calendars["W"])
+
+    def test_calendar_summer_time_and_multiple_partners(self):
+        result = {
+            "schedule": [
+                {"date": "2027-07-03", "volunteers": ["A", "B; Jr", "C"]},
+            ],
+            "saturday_counts": {},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            paths = write_ics(result, directory)
+            calendar = next(path for path in paths if path.stem == "A").read_text(
+                encoding="utf-8"
+            ).replace("\n ", "")
+
+        self.assertIn("DTSTART:20270703T080000Z", calendar)
+        self.assertIn("DTEND:20270703T103000Z", calendar)
+        self.assertIn(
+            r"DESCRIPTION:Ingeroosterd als vrijwilliger: A\nSamen met: B\; Jr\, C",
+            calendar,
+        )
 
     def test_pdf_has_three_columns_and_colored_names(self):
         result = {

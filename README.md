@@ -1,12 +1,13 @@
 # atv-winkel-rooster
 
-Generate a garden store schedule with Python 3 (standard library only):
+Generate a garden store schedule with Python 3.9 or later (standard library
+only; the system must provide IANA time zone data):
 
 ```sh
 python3 schedule.py example.json --output schedule.json
 ```
 
-This writes `schedule.json`, a color-coded `schedule.pdf`, and one all-day
+This writes `schedule.json`, a color-coded `schedule.pdf`, and one
 iCalendar file per volunteer in `schedule-ics/`. The PDF has columns `Datum`,
 `Persoon 1` and `Persoon 2`, with a distinct background color for each person.
 Dates with more than two people continue on additional rows. Each PDF page
@@ -20,7 +21,8 @@ list unless a matching `wednesday_rules` entry closes the shop; they do not
 count towards Saturday fairness.
 
 Use `--pdf-output` and `--ics-dir` to choose different export paths. Calendar
-events are all-day because the configuration does not specify shift times.
+events run from 10:00 to 12:30 in the Europe/Amsterdam time zone and list any
+other volunteers assigned to the same date.
 
 Copy and edit `example.json` to configure the schedule:
 
