@@ -118,7 +118,7 @@ def _pdf_page(rows, colors, page_number, page_count, start, end):
     volunteer_width = (panel_width - date_width) / 2
 
     content = ["0.85 G 0.6 w\n"]
-    content.append(_text(margin, PAGE_HEIGHT - 30, "Volunteer schedule", size=15, font="F2"))
+    content.append(_text(margin, PAGE_HEIGHT - 30, "ATV Winkel Rooster", size=15, font="F2"))
     content.append(_text(margin + 220, PAGE_HEIGHT - 28, f"{start} to {end}", size=9))
     content.append(_text(PAGE_WIDTH - margin - 60, PAGE_HEIGHT - 28,
                          f"Page {page_number} of {page_count}", size=8, width=60))
@@ -245,7 +245,7 @@ def _calendar(name, entries):
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
-        "PRODID:-//ATV Winkel Rooster//Volunteer Schedule//EN",
+        "PRODID:-//ATV Winkel Rooster//ATV Winkel Rooster//EN",
         "CALSCALE:GREGORIAN",
         "METHOD:PUBLISH",
         f"X-WR-CALNAME:{_escape_ics(name)} - winkelrooster",
